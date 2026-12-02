@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>TNTJ Blood Support Portal</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./output.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@700;800;900&display=swap');
@@ -1206,9 +1206,9 @@
             <button type="button" data-panel="panelRequests" class="subtab-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-[#0d2340] text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition" onclick="switchDashPanel('panelRequests', this); fetchHistory();">
               📋 Manage Request
             </button>
-            <button type="button" data-panel="panelPoster" class="subtab-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-[#0d2340] text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition" onclick="switchDashPanel('panelPoster', this)">
-              🖼️ Create Poster
-            </button>
+            <button type="button" data-panel="panelPoster" class="subtab-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-[#0d2340] text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition" onclick="goToPosterPage()">
+			  🖼️ Create Poster
+			</button>
             <button type="button" data-panel="panelSettings" class="subtab-btn px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-[#0d2340] text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition" onclick="switchDashPanel('panelSettings', this)">
               ⚙️ Sheet Config
             </button>
@@ -1661,6 +1661,68 @@
   </div>
 
   <script>
+	const ADMIN_AUTH_KEY = 'tntj_blood_admin_logged_in';
+	const ADMIN_USER_KEY = 'tntj_blood_admin_user';
+	const POSTER_RETURN_KEY = 'tntj_blood_return_to_dashboard';
+
+	// Call this inside handleSheetLogin(event) once login succeeds
+	function markAdminLoggedIn(username = '') {
+	  sessionStorage.setItem(ADMIN_AUTH_KEY, 'true');
+	  if (username) {
+		sessionStorage.setItem(ADMIN_USER_KEY, username);
+	  }
+	  sessionStorage.setItem(POSTER_RETURN_KEY, '1');
+	}
+
+	// Call this inside logoutDashboard()
+	function clearAdminLoggedIn() {
+	  sessionStorage.removeItem(ADMIN_AUTH_KEY);
+	  sessionStorage.removeItem(ADMIN_USER_KEY);
+	  sessionStorage.removeItem(POSTER_RETURN_KEY);
+	}
+
+	function isAdminLoggedIn() {
+	  return sessionStorage.getItem(ADMIN_AUTH_KEY) === 'true';
+	}
+
+	function applyAdminSessionState() {
+	  if (!isAdminLoggedIn()) return;
+
+	  const wantsDashboard =
+		window.location.hash === '#dashboard' ||
+		sessionStorage.getItem(POSTER_RETURN_KEY) === '1';
+
+	  const viewReg = document.getElementById('viewRegistration');
+	  const viewDash = document.getElementById('viewDashboard');
+	  const loginGate = document.getElementById('loginGate');
+	  const dashboardContent = document.getElementById('dashboardContent');
+	  const userLabel = document.getElementById('loggedInUserLabel');
+
+	  if (wantsDashboard) {
+		if (viewReg) viewReg.classList.remove('active');
+		if (viewDash) viewDash.classList.add('active');
+		if (window.location.hash !== '#dashboard') {
+		  history.replaceState(null, '', '#dashboard');
+		}
+	  }
+
+	  if (loginGate) loginGate.style.display = 'none';
+	  if (dashboardContent) dashboardContent.style.display = 'block';
+
+	  const savedUser = sessionStorage.getItem(ADMIN_USER_KEY);
+	  if (userLabel && savedUser) {
+		userLabel.textContent = `Signed in as ${savedUser}`;
+	  }
+
+	  if (typeof refreshAllDashboardData === 'function') {
+		refreshAllDashboardData();
+	  }
+	}
+
+	['DOMContentLoaded', 'pageshow', 'hashchange'].forEach((evt) => {
+	  window.addEventListener(evt, applyAdminSessionState);
+	});
+
     // =========================================================
     // CONFIGURATION & GITHUB PAGES STATIC API ADAPTER
     // =========================================================
@@ -1673,6 +1735,21 @@
     let activeDashPanelId = "panelDonors";
     let allDonors = [];
     window.currentHistoryData = [];
+
+	function goToPosterPage() {
+	  if (typeof closeDrawer === 'function') {
+		closeDrawer();
+	  }
+	  window.location.href = 'poster.html';
+	}
+
+	// Ensures browser/mobile back navigation restores the active view cleanly
+	window.addEventListener('popstate', () => {
+	  const hashView = window.location.hash === '#dashboard' ? '/dashboard' : '/registration';
+	  if (typeof showView === 'function') {
+		showView(hashView, false);
+	  }
+	});
 
     function showToast(message, type = "info") {
       const container = document.getElementById("toastContainer");
